@@ -1,0 +1,201 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Models
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  mobile    String?  @unique
+  role      String   @default("PATIENT") // PATIENT, DOCTOR, RECEPTIONIST, ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Profile Relations
+  patientProfile      PatientProfile?
+  doctorProfile       DoctorProfile?
+  adminProfile        AdminProfile?
+  receptionistProfile ReceptionistProfile?
+}
+
+model PatientProfile {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  user         User     @relation(fields: [userId], references: [id])
+  fullName     String
+  age          Int
+  gender       String   // MALE, FEMALE, OTHER
+  address      String?
+  photo        String?  // URL/Path to photo
+  aadhaar      String?
+  bloodGroup   String?
+  
+  // Relations
+  appointments Appointment[]
+  medicalRecords MedicalRecord[]
+  prescriptions Prescription[]
+}
+
+
+model DoctorProfile {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  user           User     @relation(fields: [userId], references: [id])
+  fullName       String
+  specialization String
+  qualification  String
+  experience     Int?
+  isAvailable    Boolean  @default(true)
+  department     String?
+  
+  // Relations
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+}
+
+model ReceptionistProfile {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  user         User     @relation(fields: [userId], references: [id])
+  fullName     String
+}
+
+model AdminProfile {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  user         User     @relation(fields: [userId], references: [id])
+  fullName     String
+}
+
+model Appointment {
+  id             Int               @id @default(autoincrement())
+  date           DateTime
+  type           String            // NORMAL, EMERGENCY, FOLLOW_UP
+  status         String            @default("PENDING") // PENDING, CONFIRMED, COMPLETED, CANCELLED, MISSED
+  reason         String?           // Symptoms
+  
+  patientId      Int
+  patient        PatientProfile    @relation(fields: [patientId], references: [id])
+  
+  doctorId       Int?
+  doctor         DoctorProfile?    @relation(fields: [doctorId], references: [id])
+
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  
+  // Logic for Queue
+  tokenNumber    Int?
+  
+  hasPrescription Boolean @default(false)
+  prescription    Prescription?
+}
+
+model Prescription {
+  id             Int            @id @default(autoincrement())
+  appointmentId  Int            @unique
+  appointment    Appointment    @relation(fields: [appointmentId], references: [id])
+  
+  patientId      Int
+  patient        PatientProfile @relation(fields: [patientId], references: [id])
+  
+  doctorId       Int
+  doctor         DoctorProfile  @relation(fields: [doctorId], references: [id])
+  
+  medications    String         // JSON string or simply text for now
+  instructions   String?
+  
+  createdAt      DateTime       @default(now())
+}
+
+model MedicalRecord {
+  id             Int            @id @default(autoincrement())
+  patientId      Int
+  patient        PatientProfile @relation(fields: [patientId], references: [id])
+  
+  title          String
+  description    String?
+  fileUrl        String?        // Path to PDF/Image
+  uploadedBy     String         // 'DOCTOR', 'ADMIN', 'PATIENT'??
+  
+  createdAt      DateTime       @default(now())
+}
+
+model Ambulance {
+  id           Int                @id @default(autoincrement())
+  driverName   String
+  driverPhone  String
+  vehicleNumber String
+  lat          Float
+  lng          Float
+  status       String             @default("AVAILABLE") // AVAILABLE, ASSIGNED, BUSY
+  bookings     AmbulanceBooking[]
+}
+
+model AmbulanceBooking {
+  id            Int        @id @default(autoincrement())
+  patientId     Int
+  patientName   String
+  pickupAddress String
+  lat           Float
+  lng           Float
+  status        String     @default("REQUESTED") // REQUESTED, DISPATCHED, EN_ROUTE, COMPLETED
+  ambulanceId   Int?
+  ambulance     Ambulance? @relation(fields: [ambulanceId], references: [id])
+  eta           Int?       // in minutes
+  createdAt     DateTime   @default(now())
+}
+
+model IcuBedStatus {
+  id           Int    @id @default(autoincrement())
+  hospitalName String
+  totalBeds    Int
+  occupiedBeds Int
+  lat          Float
+  lng          Float
+  distance     Float  // distance in km
+}
+
+model SOSAlert {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  patientName String
+  lat         Float
+  lng         Float
+  heartRate   Int
+  movement    String
+  aiCondition String   // CONSCIOUS, UNCONSCIOUS, CRITICAL
+  status      String   @default("ACTIVE") // ACTIVE, RESOLVED
+  createdAt   DateTime @default(now())
+}
+
+model DisasterAlert {
+  id             Int      @id @default(autoincrement())
+  title          String
+  description    String
+  severity       String   // CRITICAL, WARNING, INFO
+  affectedAreas  String
+  evacuationRoute String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+model MedicationReminder {
+  id           Int      @id @default(autoincrement())
+  patientId    Int
+  medicineName String
+  dosage       String
+  time         String   // e.g. "08:00 AM"
+  taken        Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
